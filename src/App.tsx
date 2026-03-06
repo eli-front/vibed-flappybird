@@ -65,7 +65,7 @@ function GameScene({
       <ambientLight intensity={0.45} />
       <hemisphereLight color="#b9e7ff" groundColor="#4e9f57" intensity={0.55} />
       <directionalLight position={[6, 10, 8]} intensity={1.1} castShadow />
-      <Environment />
+      <Environment phase={gameState.phase} />
       <Pipes
         pipes={gameState.pipes}
         worldTop={DEFAULT_PARAMS.worldTop}

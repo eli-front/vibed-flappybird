@@ -53,5 +53,5 @@ export const DEFAULT_PARAMS: GameParams = {
   birdRadius: 0.4
 };
 
-export const GAP_CENTER_MIN = 0.5;
+export const GAP_CENTER_MIN = 1.5;
 export const GAP_CENTER_MAX = 7.5;

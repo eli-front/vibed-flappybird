@@ -7,8 +7,10 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "cf:api:dev": "bunx wrangler dev --port 8787",
     "cf:dev": "bun run build && bunx wrangler dev",
     "cf:deploy": "bun run build && bunx wrangler deploy",
+    "cf:d1:migrate": "bunx wrangler d1 migrations apply flappy-bird-leaderboard",
     "test": "vitest run",
     "test:watch": "vitest"
   },

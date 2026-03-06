@@ -5,6 +5,13 @@ import { Pipes } from './scene/Pipes';
 import { Hud } from './ui/Hud';
 import { useRetroAudio } from './audio/useRetroAudio';
 import {
+  fetchLeaderboard,
+  startLeaderboardRun,
+  submitLeaderboardScore,
+  type LeaderboardEntry,
+  type RunToken
+} from './leaderboard/api';
+import {
   checkCollision,
   createInitialState,
   flapBird,
@@ -78,8 +85,16 @@ function GameScene({
 function App() {
   const initialState = useMemo(() => createInitialState(DEFAULT_PARAMS), []);
   const [gameState, setGameState] = useState<GameState>(initialState);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardError, setLeaderboardError] = useState('');
+  const [playerName, setPlayerName] = useState('');
+  const [submitStatus, setSubmitStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
+  const [submitMessage, setSubmitMessage] = useState('');
+  const [leaderboardExpanded, setLeaderboardExpanded] = useState(false);
+  const [runToken, setRunToken] = useState<RunToken | null>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const phaseRef = useRef(gameState.phase);
+  const phaseTransitionRef = useRef(gameState.phase);
   const previousScoreRef = useRef(gameState.score);
   const previousPhaseRef = useRef(gameState.phase);
   const {
@@ -95,9 +110,38 @@ function App() {
     phaseRef.current = gameState.phase;
   }, [gameState.phase]);
 
+  const refreshLeaderboard = useCallback(async () => {
+    try {
+      const entries = await fetchLeaderboard(25);
+      setLeaderboard(entries);
+      setLeaderboardError('');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to load leaderboard.';
+      setLeaderboardError(message);
+    }
+  }, []);
+
+  const beginRun = useCallback(async () => {
+    try {
+      const nextRunToken = await startLeaderboardRun();
+      setRunToken(nextRunToken);
+      setSubmitStatus('idle');
+      setSubmitMessage('');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to start leaderboard run.';
+      setRunToken(null);
+      setSubmitStatus('error');
+      setSubmitMessage(message);
+    }
+  }, []);
+
   const flap = useCallback(() => {
     if (phaseRef.current === 'gameOver') {
       return;
+    }
+
+    if (phaseRef.current !== 'playing' && !runToken) {
+      void beginRun();
     }
 
     void resumeIfSuspended();
@@ -114,7 +158,38 @@ function App() {
         bird: flapBird(previous.bird, DEFAULT_PARAMS)
       };
     });
-  }, [playFlap, resumeIfSuspended]);
+  }, [beginRun, playFlap, resumeIfSuspended, runToken]);
+
+  const submitScore = useCallback(async () => {
+    if (gameState.phase !== 'gameOver') {
+      return;
+    }
+
+    if (!runToken) {
+      setSubmitStatus('error');
+      setSubmitMessage('Run token missing. Play another round to submit.');
+      return;
+    }
+
+    setSubmitStatus('submitting');
+    setSubmitMessage('');
+
+    try {
+      const result = await submitLeaderboardScore({
+        runId: runToken.runId,
+        token: runToken.token,
+        score: gameState.score,
+        name: playerName
+      });
+      setSubmitStatus('success');
+      setSubmitMessage(`Saved. Best score ${result.bestScore} (rank #${result.rank}).`);
+      await refreshLeaderboard();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to submit score.';
+      setSubmitStatus('error');
+      setSubmitMessage(message);
+    }
+  }, [gameState.phase, gameState.score, playerName, refreshLeaderboard, runToken]);
 
   useEffect(() => {
     if (gameState.score > previousScoreRef.current) {
@@ -133,6 +208,35 @@ function App() {
   }, [gameState.phase, playHit]);
 
   useEffect(() => {
+    const previous = phaseTransitionRef.current;
+
+    if (previous !== 'playing' && gameState.phase === 'playing') {
+      void beginRun();
+    }
+
+    if (previous !== 'gameOver' && gameState.phase === 'gameOver') {
+      setSubmitStatus('idle');
+      setSubmitMessage('');
+      setLeaderboardExpanded(false);
+    }
+
+    if (previous === 'gameOver' && gameState.phase === 'ready') {
+      setRunToken(null);
+    }
+
+    phaseTransitionRef.current = gameState.phase;
+  }, [beginRun, gameState.phase]);
+
+  useEffect(() => {
+    void refreshLeaderboard();
+  }, [refreshLeaderboard]);
+
+  useEffect(() => {
+    const isNameInputFocused = (): boolean => {
+      const activeElement = document.activeElement;
+      return activeElement instanceof HTMLInputElement && activeElement.classList.contains('name-input');
+    };
+
     const isFlapInput = (event: KeyboardEvent): boolean => {
       return (
         event.code === 'Space' ||
@@ -149,6 +253,10 @@ function App() {
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isNameInputFocused()) {
+        return;
+      }
+
       if (isFlapInput(event)) {
         event.preventDefault();
         flap();
@@ -182,7 +290,25 @@ function App() {
       <Canvas shadows dpr={[1, 2]}>
         <GameScene gameState={gameState} setGameState={setGameState} />
       </Canvas>
-      <Hud phase={gameState.phase} score={gameState.score} muted={muted} onToggleMute={toggleMuted} />
+      <Hud
+        phase={gameState.phase}
+        score={gameState.score}
+        muted={muted}
+        onToggleMute={toggleMuted}
+        playerName={playerName}
+        onPlayerNameChange={setPlayerName}
+        onSubmitScore={() => {
+          void submitScore();
+        }}
+        submitStatus={submitStatus}
+        submitMessage={submitMessage}
+        leaderboard={leaderboard}
+        leaderboardError={leaderboardError}
+        leaderboardExpanded={leaderboardExpanded}
+        onToggleLeaderboardExpanded={() => {
+          setLeaderboardExpanded((value) => !value);
+        }}
+      />
     </div>
   );
 }

@@ -2,7 +2,26 @@ name = "flappy-bird-pov-3d"
 main = "worker.js"
 compatibility_date = "2026-03-06"
 
+[vars]
+LEADERBOARD_MAX_SCORE = "9999"
+TOKEN_TTL_SECONDS = "600"
+RATE_LIMIT_START_PER_MINUTE = "20"
+RATE_LIMIT_SUBMIT_PER_MINUTE = "10"
+RATE_LIMIT_READ_PER_MINUTE = "60"
+
+[observability.logs]
+enabled = true
+
 [assets]
 binding = "ASSETS"
 directory = "./dist"
 not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "flappy-bird-leaderboard"
+database_id = "ee544849-fa8e-4696-9ed5-10886b628215"
+
+[[kv_namespaces]]
+binding = "RATE_LIMIT_KV"
+id = "3627a4756c5e46949dd699f72a245a08"

@@ -41,7 +41,7 @@ export const DEFAULT_PARAMS: GameParams = {
   gravity: -28,
   flapVelocity: 9,
   scrollSpeed: 10,
-  pipeSpacing: 16,
+  pipeSpacing: 22,
   pipeWidth: 4,
   pipeGapHeight: 5.25,
   pipeCount: 6,

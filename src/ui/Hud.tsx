@@ -3,12 +3,27 @@ import { type GamePhase } from '../game/types';
 interface HudProps {
   phase: GamePhase;
   score: number;
+  muted: boolean;
+  onToggleMute: () => void;
 }
 
-export function Hud({ phase, score }: HudProps) {
+export function Hud({ phase, score, muted, onToggleMute }: HudProps) {
   return (
     <div className="hud">
-      <div className="score">Score: {score}</div>
+      <div className="hud-row">
+        <div className="score">Score: {score}</div>
+        <button
+          type="button"
+          className="mute-toggle"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleMute();
+          }}
+        >
+          {muted ? 'Sound: OFF' : 'Sound: ON'}
+        </button>
+      </div>
 
       {phase === 'ready' && (
         <div className="panel">

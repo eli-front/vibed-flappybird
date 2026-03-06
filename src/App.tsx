@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment } from './scene/Environment';
 import { Pipes } from './scene/Pipes';
 import { Hud } from './ui/Hud';
+import { useRetroAudio } from './audio/useRetroAudio';
 import {
   checkCollision,
   createInitialState,
@@ -61,8 +62,9 @@ function GameScene({
 
   return (
     <>
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[6, 10, 8]} intensity={1} castShadow />
+      <ambientLight intensity={0.45} />
+      <hemisphereLight color="#b9e7ff" groundColor="#4e9f57" intensity={0.55} />
+      <directionalLight position={[6, 10, 8]} intensity={1.1} castShadow />
       <Environment />
       <Pipes
         pipes={gameState.pipes}
@@ -77,8 +79,30 @@ function App() {
   const initialState = useMemo(() => createInitialState(DEFAULT_PARAMS), []);
   const [gameState, setGameState] = useState<GameState>(initialState);
   const shellRef = useRef<HTMLDivElement>(null);
+  const phaseRef = useRef(gameState.phase);
+  const previousScoreRef = useRef(gameState.score);
+  const previousPhaseRef = useRef(gameState.phase);
+  const {
+    muted,
+    toggleMuted,
+    resumeIfSuspended,
+    playFlap,
+    playScore,
+    playHit
+  } = useRetroAudio();
 
-  const flap = () => {
+  useEffect(() => {
+    phaseRef.current = gameState.phase;
+  }, [gameState.phase]);
+
+  const flap = useCallback(() => {
+    if (phaseRef.current === 'gameOver') {
+      return;
+    }
+
+    void resumeIfSuspended();
+    playFlap();
+
     setGameState((previous) => {
       if (previous.phase === 'gameOver') {
         return previous;
@@ -90,7 +114,23 @@ function App() {
         bird: flapBird(previous.bird, DEFAULT_PARAMS)
       };
     });
-  };
+  }, [playFlap, resumeIfSuspended]);
+
+  useEffect(() => {
+    if (gameState.score > previousScoreRef.current) {
+      playScore();
+    }
+
+    previousScoreRef.current = gameState.score;
+  }, [gameState.score, playScore]);
+
+  useEffect(() => {
+    if (previousPhaseRef.current !== 'gameOver' && gameState.phase === 'gameOver') {
+      playHit();
+    }
+
+    previousPhaseRef.current = gameState.phase;
+  }, [gameState.phase, playHit]);
 
   useEffect(() => {
     const isFlapInput = (event: KeyboardEvent): boolean => {
@@ -125,27 +165,11 @@ function App() {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, []);
+  }, [flap]);
 
   const onPointerDown = () => {
     flap();
     shellRef.current?.focus();
-  };
-
-  const onShellKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const nativeEvent = event.nativeEvent;
-    const isFlap =
-      nativeEvent.code === 'Space' ||
-      nativeEvent.code === 'ArrowUp' ||
-      nativeEvent.key === 'Space' ||
-      nativeEvent.key === ' ' ||
-      nativeEvent.key === 'Spacebar' ||
-      nativeEvent.key === 'ArrowUp';
-
-    if (isFlap) {
-      event.preventDefault();
-      flap();
-    }
   };
 
   return (
@@ -154,12 +178,11 @@ function App() {
       ref={shellRef}
       tabIndex={0}
       onPointerDown={onPointerDown}
-      onKeyDown={onShellKeyDown}
     >
       <Canvas shadows dpr={[1, 2]}>
         <GameScene gameState={gameState} setGameState={setGameState} />
       </Canvas>
-      <Hud phase={gameState.phase} score={gameState.score} />
+      <Hud phase={gameState.phase} score={gameState.score} muted={muted} onToggleMute={toggleMuted} />
     </div>
   );
 }

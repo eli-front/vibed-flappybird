@@ -34,7 +34,7 @@ export function Pipes({ pipes, worldTop, worldBottom }: PipesProps) {
               receiveShadow
             >
               <cylinderGeometry args={[radius, radius, bottomHeight, 8]} />
-              <meshStandardMaterial color="#2f8f2f" />
+              <meshToonMaterial color="#63b836" emissive="#316f1f" emissiveIntensity={0.22} />
             </mesh>
             <mesh
               position={[0, extendedTop - topHeight / 2, pipe.x]}
@@ -43,7 +43,7 @@ export function Pipes({ pipes, worldTop, worldBottom }: PipesProps) {
               receiveShadow
             >
               <cylinderGeometry args={[radius, radius, topHeight, 8]} />
-              <meshStandardMaterial color="#317f31" />
+              <meshToonMaterial color="#79d745" emissive="#3b8b25" emissiveIntensity={0.18} />
             </mesh>
           </Fragment>
         );
